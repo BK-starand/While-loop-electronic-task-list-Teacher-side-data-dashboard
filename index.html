@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>while循环 · 教师端数据看板</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --primary: #1A56DB;
+  --primary-light: #3B82F6;
+  --primary-soft: #DBEAFE;
+  --bg: #FFFFFF;
+  --bg-soft: #F0F4FA;
+  --bg-card: #F8FAFF;
+  --text-dark: #1E293B;
+  --text-medium: #475569;
+  --text-light: #94A3B8;
+  --border: #E2E8F0;
+  --success: #10B981;
+  --success-soft: #D1FAE5;
+  --warning: #F59E0B;
+  --warning-soft: #FEF3C7;
+  --danger: #EF4444;
+  --danger-soft: #FEE2E2;
+  --purple: #8B5CF6;
+  --purple-soft: #EDE9FE;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Noto Sans SC', sans-serif;
+  background: var(--bg-soft);
+  color: var(--text-dark);
+}
+code, .mono { font-family: 'JetBrains Mono', monospace; }
+
+/* Top Nav */
+.top-nav {
+  position: sticky; top: 0; z-index: 100;
+  background: linear-gradient(135deg, #1A56DB, #3B82F6);
+  color: white; padding: 0 24px; height: 56px;
+  display: flex; align-items: center; justify-content: space-between;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+.nav-title { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.nav-actions { display: flex; align-items: center; gap: 12px; }
+.nav-btn {
+  background: rgba(255,255,255,0.15); color: white; border: none;
+  padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600;
+  cursor: pointer; display: flex; align-items: center; gap: 6px; transition: all 0.2s;
+}
+.nav-btn:hover { background: rgba(255,255,255,0.25); }
+.nav-select {
+  background: rgba(255,255,255,0.15); color: white; border: none;
+  padding: 8px 12px; border-radius: 8px; font-size: 13px; cursor: pointer;
+}
+.nav-select option { color: var(--text-dark); }
+
+/* Layout */
+.container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+
+/* Summary Cards */
+.summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+.summary-card {
+  background: white; border-radius: 12px; padding: 20px; border: 1px solid var(--border);
+  display: flex; align-items: center; gap: 16px;
+}
+.summary-icon {
+  width: 48px; height: 48px; border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+}
+.summary-value { font-size: 28px; font-weight: 900; color: var(--text-dark); line-height: 1.2; }
+.summary-label { font-size: 13px; color: var(--text-light); }
+
+/* Charts */
+.charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+.chart-card {
+  background: white; border-radius: 12px; padding: 20px; border: 1px solid var(--border);
+}
+.chart-card.full { grid-column: 1 / -1; }
+.chart-title { font-size: 16px; font-weight: 700; color: var(--text-dark); margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+.chart-container { position: relative; height: 240px; }
+
+/* Tables */
+.data-section {
+  background: white; border-radius: 12px; padding: 24px; border: 1px solid var(--border); margin-bottom: 24px;
+}
+.section-title { font-size: 18px; font-weight: 700; color: var(--primary); margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { background: var(--bg-soft); padding: 12px 16px; text-align: left; font-weight: 600; color: var(--text-medium); border-bottom: 2px solid var(--border); }
+td { padding: 12px 16px; border-bottom: 1px solid var(--border); }
+tr:hover { background: var(--bg-card); cursor: pointer; }
+.badge { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 700; }
+.badge-success { background: var(--success-soft); color: var(--success); }
+.badge-warning { background: var(--warning-soft); color: var(--warning); }
+.badge-danger { background: var(--danger-soft); color: var(--danger); }
+.badge-primary { background: var(--primary-soft); color: var(--primary); }
+.badge-purple { background: var(--purple-soft); color: var(--purple); }
+
+/* Breadcrumb */
+.breadcrumb { display: flex; align-items: center; gap: 8px; font-size: 14px; margin-bottom: 16px; }
+.breadcrumb a { color: var(--primary); text-decoration: none; cursor: pointer; }
+.breadcrumb a:hover { text-decoration: underline; }
+.breadcrumb span { color: var(--text-light); }
+
+/* Modal */
+.modal-overlay {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 200;
+  background: rgba(0,0,0,0.4); display: none; align-items: center; justify-content: center;
+}
+.modal-overlay.show { display: flex; }
+.modal {
+  background: white; border-radius: 16px; width: 90%; max-width: 700px;
+  max-height: 80vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+}
+.modal-header {
+  padding: 20px 24px; border-bottom: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; background: white; z-index: 10;
+}
+.modal-header h3 { font-size: 18px; font-weight: 700; color: var(--primary); }
+.modal-close { background: none; border: none; cursor: pointer; font-size: 24px; color: var(--text-light); }
+.modal-body { padding: 24px; }
+.detail-section { margin-bottom: 20px; }
+.detail-section h4 { font-size: 15px; font-weight: 700; color: var(--text-dark); margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.detail-row { display: flex; gap: 12px; padding: 6px 0; font-size: 14px; }
+.detail-label { color: var(--text-light); min-width: 120px; }
+.detail-value { color: var(--text-dark); font-weight: 500; }
+
+/* Buttons */
+.btn { padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; display: inline-flex; align-items: center; gap: 6px; }
+.btn-danger { background: var(--danger); color: white; }
+.btn-danger:hover { background: #DC2626; }
+.btn-outline { background: white; color: var(--primary); border: 2px solid var(--primary); }
+.btn-outline:hover { background: var(--primary-soft); }
+.btn-sm { padding: 6px 12px; font-size: 12px; }
+
+/* Toast */
+.toast {
+  position: fixed; top: 72px; right: 24px; z-index: 300;
+  padding: 14px 24px; border-radius: 10px; color: white; font-weight: 600;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15); opacity: 0; transform: translateX(100px); transition: all 0.3s ease;
+}
+.toast.show { opacity: 1; transform: translateX(0); }
+.toast.success { background: var(--success); }
+.toast.error { background: var(--danger); }
+.toast.info { background: var(--primary); }
+
+/* Loading */
+.loading { text-align: center; padding: 60px; color: var(--text-light); }
+.loading .material-icons { font-size: 48px; animation: spin 1s linear infinite; }
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+/* Empty state */
+.empty-state { text-align: center; padding: 40px; color: var(--text-light); }
+.empty-state .material-icons { font-size: 48px; margin-bottom: 12px; }
+
+/* Activity checkmarks */
+.activity-checks { display: flex; gap: 4px; }
+.activity-dot { width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; }
+.activity-dot.done { background: var(--success); color: white; }
+.activity-dot.undone { background: var(--border); color: var(--text-light); }
+
+/* Score color */
+.score-high { color: var(--success); font-weight: 700; }
+.score-mid { color: var(--warning); font-weight: 700; }
+.score-low { color: var(--danger); font-weight: 700; }
+.score-none { color: var(--text-light); }
+</style>
+</head>
+<body>
+
+<nav class="top-nav">
+  <div class="nav-title">
+    <span class="material-icons">dashboard</span>
+    while循环 · 教师端数据看板
+  </div>
+  <div class="nav-actions">
+    <select class="nav-select" id="class-filter" onchange="onClassFilter()">
+      <option value="">全部班级</option>
+    </select>
+    <button class="nav-btn" onclick="refreshData()">
+      <span class="material-icons" style="font-size:16px;">refresh</span>
+      刷新
+    </button>
+    <button class="nav-btn" onclick="loadDemoData()">
+      <span class="material-icons" style="font-size:16px;">science</span>
+      演示数据
+    </button>
+    <span style="font-size:12px;color:rgba(255,255,255,0.7);" id="last-update">未加载</span>
+  </div>
+</nav>
+
+<div class="container">
+
+  <!-- Breadcrumb -->
+  <div class="breadcrumb" id="breadcrumb">
+    <a onclick="showDashboard()">数据看板</a>
+  </div>
+
+  <!-- Dashboard View -->
+  <div id="dashboard-view">
+
+    <!-- Summary Cards -->
+    <div class="summary-grid" id="summary-cards">
+      <div class="summary-card">
+        <div class="summary-icon" style="background:var(--primary-soft);"><span class="material-icons" style="color:var(--primary);">groups</span></div>
+        <div><div class="summary-value" id="stat-students">—</div><div class="summary-label">参与学生数</div></div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-icon" style="background:var(--success-soft);"><span class="material-icons" style="color:var(--success);">task_alt</span></div>
+        <div><div class="summary-value" id="stat-submissions">—</div><div class="summary-label">总提交次数</div></div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-icon" style="background:var(--warning-soft);"><span class="material-icons" style="color:var(--warning);">quiz</span></div>
+        <div><div class="summary-value" id="stat-score">—</div><div class="summary-label">测验平均分</div></div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-icon" style="background:var(--purple-soft);"><span class="material-icons" style="color:var(--purple);">trending_up</span></div>
+        <div><div class="summary-value" id="stat-completion">—</div><div class="summary-label">活动完成率</div></div>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-title"><span class="material-icons" style="color:var(--primary);">bar_chart</span>各活动完成人数</div>
+        <div class="chart-container"><canvas id="chart-activities"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title"><span class="material-icons" style="color:var(--success);">pie_chart</span>测验成绩分布</div>
+        <div class="chart-container"><canvas id="chart-scores"></canvas></div>
+      </div>
+      <div class="chart-card full">
+        <div class="chart-title"><span class="material-icons" style="color:var(--purple);">compare</span>各班级平均分对比</div>
+        <div class="chart-container" style="height:200px;"><canvas id="chart-classes"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Class List -->
+    <div class="data-section">
+      <div class="section-title"><span class="material-icons">school</span>班级列表</div>
+      <div id="class-list-container">
+        <div class="empty-state"><span class="material-icons">inbox</span><p>暂无数据，请刷新或加载演示数据</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Student List View -->
+  <div id="student-list-view" style="display:none;">
+    <div class="data-section">
+      <div class="section-title"><span class="material-icons">people</span><span id="student-list-title">学生列表</span></div>
+      <div id="student-list-container"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Student Detail Modal -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal" id="modal">
+    <div class="modal-header">
+      <h3 id="modal-title">学生详情</h3>
+      <button class="modal-close" onclick="closeModal()">&times;</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+const API_ALL = 'https://quickform.cn/api/oxzd38e0zy/all';
+const API_BASE = 'https://quickform.cn/api/oxzd38e0zy';
+
+let allSubmissions = [];
+let students = [];
+let classes = [];
+let currentClassFilter = '';
+let currentViewClass = null;
+let charts = {};
+
+const ACTIVITY_NAMES = {
+  'activity1': '活动1 募捐模拟',
+  'activity2': '活动2 代码演示',
+  'activity3': '活动3 代码编辑',
+  'activity4': '活动4 存钱实践',
+  'activity5': '活动5 拓展探索',
+  'quiz': '课堂测验',
+  'reflection': '学习反思'
+};
+const ACTIVITY_KEYS = ['activity1','activity2','activity3','activity4','activity5','quiz'];
+
+// ==================== Toast ====================
+function showToast(msg, type = 'info') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show ' + type;
+  setTimeout(() => t.className = 'toast ' + type, 2500);
+}
+
+// ==================== API ====================
+async function fetchAllData() {
+  try {
+    const response = await fetch(API_ALL);
+    const result = await response.json();
+    let raw;
+    if (Array.isArray(result)) raw = result;
+    else if (Array.isArray(result.data)) raw = result.data;
+    else if (result.data && typeof result.data === 'object') raw = Object.values(result.data);
+    else raw = [];
+    return raw;
+  } catch (e) {
+    console.error('Fetch error:', e);
+    return null;
+  }
+}
+
+async function deleteSubmission(id) {
+  try {
+    const response = await fetch(`${API_BASE}/${id}`, { method: 'DELETE' });
+    return response.ok;
+  } catch (e) {
+    return false;
+  }
+}
+
+// ==================== Data Processing ====================
+function processData(rawData) {
+  // Group by student (name + class)
+  const studentMap = {};
+  rawData.forEach(item => {
+    const key = `${item.student_name}|${item.student_class}`;
+    if (!studentMap[key]) {
+      studentMap[key] = {
+        key,
+        name: item.student_name || '未知',
+        class: item.student_class || '未分班',
+        id: item.student_id || '',
+        activities: {},
+        submissions: [],
+        lastUpdate: ''
+      };
+    }
+    const activity = item.activity || 'unknown';
+    studentMap[key].activities[activity] = item.data || {};
+    studentMap[key].submissions.push(item);
+    const ts = item.timestamp || item.created_at || '';
+    if (ts > studentMap[key].lastUpdate) studentMap[key].lastUpdate = ts;
+  });
+
+  const students = Object.values(studentMap);
+  
+  // Group by class
+  const classMap = {};
+  students.forEach(s => {
+    if (!classMap[s.class]) classMap[s.class] = [];
+    classMap[s.class].push(s);
+  });
+
+  return { students, classes: classMap };
+}
+
+function getQuizScore(student) {
+  if (student.activities.quiz && student.activities.quiz.score !== undefined) {
+    return student.activities.quiz.score;
+  }
+  return null;
+}
+
+function getActivityCount(students, activityKey) {
+  return students.filter(s => s.activities[activityKey]).length;
+}
+
+function getCompletionRate(student) {
+  const done = ACTIVITY_KEYS.filter(k => s_hasValidActivity(student, k)).length;
+  return done / ACTIVITY_KEYS.length;
+}
+
+function s_hasValidActivity(student, key) {
+  return student.activities[key] && Object.keys(student.activities[key]).length > 0;
+}
+
+// ==================== Dashboard Rendering ====================
+function renderDashboard() {
+  // Filter by class
+  const filteredStudents = currentClassFilter 
+    ? students.filter(s => s.class === currentClassFilter)
+    : students;
+
+  // Summary cards
+  document.getElementById('stat-students').textContent = filteredStudents.length;
+  
+  const totalSubs = filteredStudents.reduce((sum, s) => sum + s.submissions.length, 0);
+  document.getElementById('stat-submissions').textContent = totalSubs;
+
+  const quizScores = filteredStudents.map(s => getQuizScore(s)).filter(s => s !== null);
+  const avgScore = quizScores.length > 0 
+    ? Math.round(quizScores.reduce((a,b) => a+b, 0) / quizScores.length)
+    : 0;
+  document.getElementById('stat-score').textContent = avgScore + '分';
+
+  const totalActivities = filteredStudents.length * ACTIVITY_KEYS.length;
+  const completedActivities = filteredStudents.reduce((sum, s) => 
+    sum + ACTIVITY_KEYS.filter(k => s_hasValidActivity(s, k)).length, 0);
+  const completionRate = totalActivities > 0 ? Math.round(completedActivities / totalActivities * 100) : 0;
+  document.getElementById('stat-completion').textContent = completionRate + '%';
+
+  // Render charts
+  renderActivityChart(filteredStudents);
+  renderScoreChart(filteredStudents);
+  renderClassChart();
+
+  // Render class list
+  renderClassList();
+
+  // Update last update time
+  document.getElementById('last-update').textContent = '更新于 ' + new Date().toLocaleTimeString('zh-CN');
+}
+
+function renderActivityChart(studentList) {
+  const data = ACTIVITY_KEYS.map(k => getActivityCount(studentList, k));
+  if (charts.activities) charts.activities.destroy();
+  charts.activities = new Chart(document.getElementById('chart-activities'), {
+    type: 'bar',
+    data: {
+      labels: ACTIVITY_KEYS.map(k => ACTIVITY_NAMES[k]),
+      datasets: [{
+        label: '完成人数',
+        data,
+        backgroundColor: ['#1A56DB','#3B82F6','#60A5FA','#93C5FD','#8B5CF6','#10B981'],
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+    }
+  });
+}
+
+function renderScoreChart(studentList) {
+  const scores = studentList.map(s => getQuizScore(s)).filter(s => s !== null);
+  const ranges = [0,0,0,0,0]; // 0-20, 20-40, 40-60, 60-80, 80-100
+  scores.forEach(s => {
+    if (s < 20) ranges[0]++;
+    else if (s < 40) ranges[1]++;
+    else if (s < 60) ranges[2]++;
+    else if (s < 80) ranges[3]++;
+    else ranges[4]++;
+  });
+  if (charts.scores) charts.scores.destroy();
+  charts.scores = new Chart(document.getElementById('chart-scores'), {
+    type: 'doughnut',
+    data: {
+      labels: ['0-20分','20-40分','40-60分','60-80分','80-100分'],
+      datasets: [{
+        data: ranges,
+        backgroundColor: ['#EF4444','#F59E0B','#FBBF24','#60A5FA','#10B981'],
+        borderWidth: 2, borderColor: '#fff'
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'right', labels: { font: { size: 12 } } } }
+    }
+  });
+}
+
+function renderClassChart() {
+  const classNames = Object.keys(classes).sort();
+  const avgScores = classNames.map(cn => {
+    const classStudents = classes[cn];
+    const scores = classStudents.map(s => getQuizScore(s)).filter(s => s !== null);
+    return scores.length > 0 ? Math.round(scores.reduce((a,b) => a+b, 0) / scores.length) : 0;
+  });
+  if (charts.classes) charts.classes.destroy();
+  charts.classes = new Chart(document.getElementById('chart-classes'), {
+    type: 'bar',
+    data: {
+      labels: classNames,
+      datasets: [{
+        label: '平均分',
+        data: avgScores,
+        backgroundColor: '#1A56DB',
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true, max: 100, ticks: { precision: 0 } } }
+    }
+  });
+}
+
+function renderClassList() {
+  const container = document.getElementById('class-list-container');
+  const classNames = Object.keys(classes).sort();
+  
+  if (classNames.length === 0) {
+    container.innerHTML = '<div class="empty-state"><span class="material-icons">inbox</span><p>暂无班级数据</p></div>';
+    return;
+  }
+
+  let html = '<table><thead><tr><th>班级</th><th>学生数</th><th>提交总数</th><th>测验均分</th><th>活动完成率</th><th>操作</th></tr></thead><tbody>';
+  classNames.forEach(cn => {
+    const classStudents = classes[cn];
+    const totalSubs = classStudents.reduce((sum, s) => sum + s.submissions.length, 0);
+    const scores = classStudents.map(s => getQuizScore(s)).filter(s => s !== null);
+    const avgScore = scores.length > 0 ? Math.round(scores.reduce((a,b) => a+b, 0) / scores.length) : 0;
+    const totalActs = classStudents.length * ACTIVITY_KEYS.length;
+    const completedActs = classStudents.reduce((sum, s) => sum + ACTIVITY_KEYS.filter(k => s_hasValidActivity(s, k)).length, 0);
+    const rate = totalActs > 0 ? Math.round(completedActs / totalActs * 100) : 0;
+
+    const scoreClass = avgScore >= 80 ? 'score-high' : avgScore >= 60 ? 'score-mid' : avgScore > 0 ? 'score-low' : 'score-none';
+
+    html += `<tr onclick="showStudentList('${cn}')">
+      <td><strong>${cn}</strong></td>
+      <td>${classStudents.length}</td>
+      <td>${totalSubs}</td>
+      <td class="${scoreClass}">${avgScore > 0 ? avgScore + '分' : '—'}</td>
+      <td><span class="badge ${rate >= 80 ? 'badge-success' : rate >= 50 ? 'badge-warning' : 'badge-danger'}">${rate}%</span></td>
+      <td><button class="btn btn-outline btn-sm" onclick="event.stopPropagation(); showStudentList('${cn}')">查看学生</button></td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  container.innerHTML = html;
+}
+
+// ==================== Student List ====================
+function showStudentList(className) {
+  currentViewClass = className;
+  document.getElementById('dashboard-view').style.display = 'none';
+  document.getElementById('student-list-view').style.display = 'block';
+  document.getElementById('breadcrumb').innerHTML = 
+    `<a onclick="showDashboard()">数据看板</a><span>›</span><a onclick="showStudentList('${className}')">${className}</a>`;
+  
+  document.getElementById('student-list-title').textContent = `${className} · 学生列表`;
+  
+  const classStudents = classes[className] || [];
+  const container = document.getElementById('student-list-container');
+  
+  if (classStudents.length === 0) {
+    container.innerHTML = '<div class="empty-state"><span class="material-icons">person_off</span><p>该班级暂无学生数据</p></div>';
+    return;
+  }
+
+  let html = '<table><thead><tr><th>姓名</th><th>学号</th><th>活动完成情况</th><th>测验成绩</th><th>最后提交</th><th>操作</th></tr></thead><tbody>';
+  classStudents.sort((a,b) => a.name.localeCompare(b.name)).forEach(s => {
+    const score = getQuizScore(s);
+    const scoreClass = score === null ? 'score-none' : score >= 80 ? 'score-high' : score >= 60 ? 'score-mid' : 'score-low';
+    
+    let activityDots = '';
+    ACTIVITY_KEYS.forEach(k => {
+      const done = s_hasValidActivity(s, k);
+      const num = k.replace('activity','').replace('quiz','Q');
+      activityDots += `<span class="activity-dot ${done ? 'done' : 'undone'}" title="${ACTIVITY_NAMES[k]}">${done ? '✓' : '—'}</span>`;
+    });
+
+    const lastTime = s.lastUpdate ? new Date(s.lastUpdate).toLocaleString('zh-CN', {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '—';
+
+    html += `<tr onclick="showStudentDetail('${s.key}')">
+      <td><strong>${s.name}</strong></td>
+      <td class="mono">${s.id || '—'}</td>
+      <td><div class="activity-checks">${activityDots}</div></td>
+      <td class="${scoreClass}">${score !== null ? score + '分' : '未测验'}</td>
+      <td style="font-size:12px;color:var(--text-light);">${lastTime}</td>
+      <td><button class="btn btn-outline btn-sm" onclick="event.stopPropagation(); showStudentDetail('${s.key}')">详情</button></td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  container.innerHTML = html;
+}
+
+// ==================== Student Detail ====================
+function showStudentDetail(studentKey) {
+  const student = students.find(s => s.key === studentKey);
+  if (!student) return;
+
+  document.getElementById('modal-title').textContent = `${student.name} · ${student.class}`;
+  
+  let html = `
+    <div class="detail-section">
+      <h4>📋 基本信息</h4>
+      <div class="detail-row"><span class="detail-label">姓名</span><span class="detail-value">${student.name}</span></div>
+      <div class="detail-row"><span class="detail-label">班级</span><span class="detail-value">${student.class}</span></div>
+      <div class="detail-row"><span class="detail-label">学号</span><span class="detail-value">${student.id || '—'}</span></div>
+      <div class="detail-row"><span class="detail-label">提交次数</span><span class="detail-value">${student.submissions.length}</span></div>
+      <div class="detail-row"><span class="detail-label">最后提交</span><span class="detail-value">${student.lastUpdate ? new Date(student.lastUpdate).toLocaleString('zh-CN') : '—'}</span></div>
+    </div>
+  `;
+
+  // Activity details
+  ACTIVITY_KEYS.forEach(k => {
+    const data = student.activities[k];
+    const name = ACTIVITY_NAMES[k];
+    if (!data || Object.keys(data).length === 0) {
+      html += `<div class="detail-section"><h4>${name}</h4><div style="color:var(--text-light);font-size:14px;">未提交</div></div>`;
+      return;
+    }
+    html += `<div class="detail-section"><h4>${name}</h4>`;
+    Object.entries(data).forEach(([key, val]) => {
+      const displayVal = typeof val === 'object' ? JSON.stringify(val) : val;
+      html += `<div class="detail-row"><span class="detail-label">${key}</span><span class="detail-value mono">${displayVal}</span></div>`;
+    });
+    html += '</div>';
+  });
+
+  // Reflection
+  if (student.activities.reflection && Object.keys(student.activities.reflection).length > 0) {
+    const r = student.activities.reflection;
+    html += `<div class="detail-section"><h4>📝 学习反思</h4>`;
+    if (r.dim1) {
+      const dims = [
+        { key: 'dim1', label: '理解while语法格式' },
+        { key: 'dim2', label: '掌握执行流程' },
+        { key: 'dim3', label: '编写while循环解决问题' },
+        { key: 'dim4', label: '理解while与for的区别' },
+        { key: 'dim5', label: '了解实际应用' }
+      ];
+      html += '<div class="detail-row"><span class="detail-label">多维度评价</span><span class="detail-value">';
+      dims.forEach(d => {
+        const v = r[d.key] || 0;
+        html += `<div style="margin:2px 0;">${d.label}：${'⭐'.repeat(v)}${'☆'.repeat(5-v)}</div>`;
+      });
+      if (r.avg_score) html += `<div style="margin-top:4px;font-weight:700;color:var(--primary);">平均：${r.avg_score} / 5</div>`;
+      html += '</span></div>';
+    }
+    if (r.reflection) html += `<div class="detail-row"><span class="detail-label">反思内容</span><span class="detail-value">${r.reflection}</span></div>`;
+    html += '</div>';
+  }
+
+  // Delete button
+  html += `<div style="margin-top:24px;padding-top:16px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:12px;">
+    <button class="btn btn-danger" onclick="confirmDelete('${studentKey}')">
+      <span class="material-icons" style="font-size:16px;">delete</span>
+      删除该生所有数据
+    </button>
+  </div>`;
+
+  document.getElementById('modal-body').innerHTML = html;
+  document.getElementById('modal-overlay').classList.add('show');
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('show');
+}
+
+async function confirmDelete(studentKey) {
+  const student = students.find(s => s.key === studentKey);
+  if (!student) return;
+  if (!confirm(`确定要删除 ${student.name}（${student.class}）的所有数据吗？此操作不可撤销。`)) return;
+
+  // Try to delete each submission
+  let allSuccess = true;
+  for (const sub of student.submissions) {
+    const id = sub.id || sub._id;
+    if (id) {
+      const ok = await deleteSubmission(id);
+      if (!ok) allSuccess = false;
+    }
+  }
+
+  // Remove from local data
+  students = students.filter(s => s.key !== studentKey);
+  if (student.class && classes[student.class]) {
+    classes[student.class] = classes[student.class].filter(s => s.key !== studentKey);
+    if (classes[student.class].length === 0) delete classes[student.class];
+  }
+
+  closeModal();
+  renderDashboard();
+  
+  if (allSuccess && student.submissions.length > 0 && student.submissions[0].id) {
+    showToast('已删除该生所有数据', 'success');
+  } else {
+    showToast('已从本地删除（服务器端可能需要手动清理）', 'info');
+  }
+}
+
+// ==================== Navigation ====================
+function showDashboard() {
+  document.getElementById('dashboard-view').style.display = 'block';
+  document.getElementById('student-list-view').style.display = 'none';
+  document.getElementById('breadcrumb').innerHTML = '<a onclick="showDashboard()">数据看板</a>';
+  currentViewClass = null;
+}
+
+function onClassFilter() {
+  currentClassFilter = document.getElementById('class-filter').value;
+  renderDashboard();
+}
+
+// ==================== Class Filter Options ====================
+function updateClassFilterOptions() {
+  const select = document.getElementById('class-filter');
+  const currentVal = select.value;
+  const classNames = Object.keys(classes).sort();
+  select.innerHTML = '<option value="">全部班级</option>' + 
+    classNames.map(cn => `<option value="${cn}" ${cn === currentVal ? 'selected' : ''}>${cn}</option>`).join('');
+}
+
+// ==================== Refresh ====================
+async function refreshData() {
+  showToast('正在加载数据...', 'info');
+  const raw = await fetchAllData();
+  if (raw === null) {
+    showToast('网络错误，无法连接服务器', 'error');
+    return;
+  }
+  if (raw.length === 0) {
+    showToast('暂无学生数据', 'info');
+  }
+  allSubmissions = raw;
+  const processed = processData(raw);
+  students = processed.students;
+  classes = processed.classes;
+  updateClassFilterOptions();
+  renderDashboard();
+  showToast(`已加载 ${students.length} 名学生的数据`, 'success');
+}
+
+// ==================== Demo Data ====================
+function loadDemoData() {
+  const demoNames = [
+    { name: '张明轩', class: '高一(1)班', id: '2024001' },
+    { name: '李思琪', class: '高一(1)班', id: '2024002' },
+    { name: '王浩然', class: '高一(1)班', id: '2024003' },
+    { name: '陈雨桐', class: '高一(1)班', id: '2024004' },
+    { name: '刘子涵', class: '高一(1)班', id: '2024005' },
+    { name: '赵欣怡', class: '高一(2)班', id: '2024006' },
+    { name: '孙嘉豪', class: '高一(2)班', id: '2024007' },
+    { name: '周梦琪', class: '高一(2)班', id: '2024008' },
+    { name: '吴俊杰', class: '高一(2)班', id: '2024009' },
+    { name: '郑雅文', class: '高一(3)班', id: '2024010' },
+    { name: '黄子轩', class: '高一(3)班', id: '2024011' },
+    { name: '林书瑶', class: '高一(3)班', id: '2024012' },
+  ];
+
+  const raw = [];
+  demoNames.forEach((s, idx) => {
+    const completion = Math.random() > 0.2; // 80% students complete most activities
+    const baseTime = new Date(Date.now() - Math.random() * 3600000).toISOString();
+    
+    // Activity 1
+    if (completion || Math.random() > 0.3) {
+      raw.push({ student_name: s.name, student_class: s.class, student_id: s.id, activity: 'activity1',
+        data: { final_num: 12, final_sum: 530, completed: true, observation: '循环在sum>=500时停止，num和money在循环体中不断改变' },
+        timestamp: baseTime });
+    }
+    // Activity 2
+    if (completion || Math.random() > 0.4) {
+      raw.push({ student_name: s.name, student_class: s.class, student_id: s.id, activity: 'activity2',
+        data: { steps_completed: 48, total_steps: 48, completed: true, final_result: 12 },
+        timestamp: baseTime });
+    }
+    // Activity 3
+    if (completion || Math.random() > 0.3) {
+      const correct = Math.random() > 0.25;
+      raw.push({ student_name: s.name, student_class: s.class, student_id: s.id, activity: 'activity3',
+        data: { blank1: correct ? 'sum < 500' : 'sum>500', blank2: correct ? 'num + 1' : 'num+2', 
+                blank3: correct ? 'money + 5' : 'money+5', blank4: correct ? 'sum + money' : 'sum+money', correct },
+        timestamp: baseTime });
+    }
+    // Activity 4
+    if (completion || Math.random() > 0.4) {
+      const codeOk = Math.random() > 0.3;
+      raw.push({ student_name: s.name, student_class: s.class, student_id: s.id, activity: 'activity4',
+        data: { target: 3000, initial: 10, increment: 2, sblank1: codeOk ? 'total < target' : 'total > target',
+                sblank2: '1', sblank3: '2', sblank4: codeOk ? 'daily_save' : 'total', code_correct: codeOk,
+                result_days: 37, result_total: 3096, thinking: codeOk ? '每天固定50元则去掉递增语句' : '' },
+        timestamp: baseTime });
+    }
+    // Activity 5
+    if (Math.random() > 0.5) {
+      raw.push({ student_name: s.name, student_class: s.class, student_id: s.id, activity: 'activity5',
+        data: { hp_init: 100, hp_damage: 30, hp_count: 4, hp_completed: true,
+                ai_init_loss: 2.5, ai_threshold: 0.1, ai_epochs: 9, ai_completed: true, ai_final_loss: 0.07,
+                reflection: 'while循环在游戏HP和AI训练中都是判断条件决定是否继续循环' },
+        timestamp: baseTime });
+    }
+    // Quiz
+    if (completion || Math.random() > 0.2) {
+      const scores = [100, 100, 80, 80, 80, 60, 60, 40, 100, 80, 60, 100];
+      const score = scores[idx % scores.length];
+      raw.push({ student_name: s.name, student_class: s.class, student_id: s.id, activity: 'quiz',
+        data: { q1: score >= 60 ? 'B' : 'A', q2: score >= 80 ? 'B' : 'C',
+                q3: score >= 60 ? 'C' : 'A', q4: score >= 80 ? 'B' : 'D', q5: score >= 60 ? 'C' : 'B', score },
+        timestamp: baseTime });
+    }
+    // Reflection
+    if (Math.random() > 0.6) {
+      const rateSets = [[5,5,4,4,5],[4,4,3,4,4],[5,4,4,5,5],[3,3,2,3,3],[4,5,4,4,5],[5,5,5,4,5],[4,3,3,4,4],[5,4,5,4,5],[2,3,2,3,2],[4,4,4,4,4],[5,5,5,5,5],[4,4,3,3,4]];
+      const rs = rateSets[idx % rateSets.length];
+      const avg = (rs.reduce((a,b)=>a+b,0)/5).toFixed(2);
+      raw.push({ student_name: s.name, student_class: s.class, student_id: s.id, activity: 'reflection',
+        data: { dim1: rs[0], dim2: rs[1], dim3: rs[2], dim4: rs[3], dim5: rs[4], avg_score: avg,
+                reflection: '通过这节课理解了while循环的执行流程，觉得代码编辑器活动最有帮助。' },
+        timestamp: baseTime });
+    }
+  });
+
+  allSubmissions = raw;
+  const processed = processData(raw);
+  students = processed.students;
+  classes = processed.classes;
+  updateClassFilterOptions();
+  renderDashboard();
+  showToast(`已加载 ${students.length} 名学生的演示数据`, 'success');
+}
+
+// ==================== Init ====================
+// Try to load real data on start
+refreshData();
+
+// Close modal on overlay click
+document.getElementById('modal-overlay').addEventListener('click', (e) => {
+  if (e.target.id === 'modal-overlay') closeModal();
+});
+</script>
+</body>
+</html>
